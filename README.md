@@ -1,8 +1,16 @@
 # IDA-PRO-
 
-تحويل ملفات `.dylib` (ARM64) إلى كود C من الآيفون، باستخدام محرك [Ghidra](https://github.com/NationalSecurityAgency/ghidra) الذي يعمل على GitHub Actions. لا تحتاج إلى حاسوب ولا إلى خادم.
+تحويل ملفات `.dylib` (ARM64) إلى كود C من الآيفون، باستخدام محرك [Ghidra](https://github.com/NationalSecurityAgency/ghidra). لا تحتاج إلى حاسوب ولا إلى خادم.
 
-## طريقة الاستخدام
+## الطريقة 1: Google Colab
+
+1. افتح [الدفتر في Colab](https://colab.research.google.com/github/ahmedgwil550-afk/IDA-PRO-/blob/main/colab.ipynb) ووافق على ربط GitHub (المستودع خاص). يلزمك حساب Google.
+2. شغّل الخلايا بالترتيب بزر ▶.
+3. في الخلية الأخيرة اختر ملف `.dylib`، وسينزل لك `decompiled.zip` وفيه كود C.
+
+## الطريقة 2: GitHub Actions
+
+تتطلب أن يسمح حسابك بتشغيل Actions (راجع **Settings ← Billing and plans**).
 
 1. افتح صفحة الرفع في Safari: [رفع ملف](https://github.com/ahmedgwil550-afk/IDA-PRO-/upload/main/input)
 2. اختر ملف `.dylib` من تطبيق "الملفات"، ثم اضغط **Commit changes**.
