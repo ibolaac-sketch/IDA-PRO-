@@ -1,0 +1,19 @@
+00000488	@rpath/demo.dylib
+00004178	primes below %d: %d\n
+0000418d	
+0000418e	
+0000418f	
+00010009	dyld_stub_binder
+00010024	_printf
+00010032	_
+00010037	report
+0001003f	c
+0001004a	ount_primes
+00010057	hecksum
+000100fa	_is_prime
+00010104	__dyld_private
+00010113	_count_primes
+00010121	_checksum
+0001012b	_report
+00010133	_printf
+0001013b	dyld_stub_binder
