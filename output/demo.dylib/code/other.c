@@ -1,29 +1,29 @@
-16384_count_primes
+// Decompiled pseudo-code (not the original source): functions without source-file information
 
-int _count_primes(int param_1)
+// ===== _count_primes @ 00004000 =====
+int _count_primes(uint param_1)
 
 {
-  int iVar1;
+  bool bVar1;
   int iVar2;
-  int iVar3;
+  uint uVar3;
   
-  if (param_1 < 1) {
+  if ((int)param_1 < 1) {
     iVar2 = 0;
   }
   else {
-    iVar3 = 0;
+    uVar3 = 0;
     iVar2 = 0;
     do {
-      iVar1 = _is_prime(iVar3);
-      iVar2 = iVar1 + iVar2;
-      iVar3 = iVar3 + 1;
-    } while (param_1 != iVar3);
+      bVar1 = _is_prime(uVar3);
+      iVar2 = (uint)bVar1 + iVar2;
+      uVar3 = uVar3 + 1;
+    } while (param_1 != uVar3);
   }
   return iVar2;
 }
 
-16472_is_prime
-
+// ===== _is_prime @ 00004058 =====
 bool _is_prime(uint param_1)
 
 {
@@ -53,8 +53,7 @@ bool _is_prime(uint param_1)
   return bVar2;
 }
 
-16548_checksum
-
+// ===== _checksum @ 000040a4 =====
 uint _checksum(byte *param_1,uint param_2)
 
 {
@@ -73,21 +72,27 @@ uint _checksum(byte *param_1,uint param_2)
   return uVar1;
 }
 
-16604_report
-
-int _report(int param_1)
+// ===== _report @ 000040dc =====
+int _report(uint param_1)
 
 {
-  int iVar1;
+  bool bVar1;
+  int iVar2;
+  uint uVar3;
   
-  if (0 < param_1) {
-    iVar1 = 0;
-    do {
-      _is_prime(iVar1);
-      iVar1 = iVar1 + 1;
-    } while (param_1 != iVar1);
+  if ((int)param_1 < 1) {
+    iVar2 = 0;
   }
-  iVar1 = _printf("primes below %d: %d\n");
-  return iVar1;
+  else {
+    uVar3 = 0;
+    iVar2 = 0;
+    do {
+      bVar1 = _is_prime(uVar3);
+      iVar2 = (uint)bVar1 + iVar2;
+      uVar3 = uVar3 + 1;
+    } while (param_1 != uVar3);
+  }
+  iVar2 = _printf("primes below %d: %d\n",param_1,iVar2);
+  return iVar2;
 }
 
