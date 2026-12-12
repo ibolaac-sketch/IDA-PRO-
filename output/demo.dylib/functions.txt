@@ -1,4 +1,4 @@
-// ===== _count_primes @ 00004000 =====
+16384_count_primes
 
 int _count_primes(int param_1)
 
@@ -22,8 +22,7 @@ int _count_primes(int param_1)
   return iVar2;
 }
 
-
-// ===== _is_prime @ 00004058 =====
+16472_is_prime
 
 bool _is_prime(uint param_1)
 
@@ -54,8 +53,7 @@ bool _is_prime(uint param_1)
   return bVar2;
 }
 
-
-// ===== _checksum @ 000040a4 =====
+16548_checksum
 
 uint _checksum(byte *param_1,uint param_2)
 
@@ -75,8 +73,7 @@ uint _checksum(byte *param_1,uint param_2)
   return uVar1;
 }
 
-
-// ===== _report @ 000040dc =====
+16604_report
 
 int _report(int param_1)
 
@@ -93,5 +90,4 @@ int _report(int param_1)
   iVar1 = _printf("primes below %d: %d\n");
   return iVar1;
 }
-
 
