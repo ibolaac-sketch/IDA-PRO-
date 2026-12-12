@@ -1,13 +1,10 @@
-// Ghidra headless post-script: decompile every function to C.
-// Usage: -postScript DecompileToC.java <output-dir>
+// Ghidra headless post-script: dump every function as C, plus the global variables.
+// The layout of the final result is done by report.py.
+// Usage: -postScript DecompileToC.java <dump-dir>
 // @category Export
 
 import java.io.File;
 import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
 
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
@@ -17,38 +14,45 @@ import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.DataIterator;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.symbol.Symbol;
+import ghidra.program.model.symbol.SymbolIterator;
 
 public class DecompileToC extends GhidraScript {
 
-    // Small files stay readable in the GitHub viewer on a phone.
-    private static final int CHUNK_CHARS = 200_000;
-    private static final int INDEX_ROWS = 2000;
     private static final int SECONDS_PER_FUNCTION = 60;
+    // Separates functions in functions.txt; the decompiler never prints this character.
+    private static final char MARK = '\u0001';
 
     private File outDir;
-    private final StringBuilder chunk = new StringBuilder();
-    private int chunkNumber = 1;
-    private int chunkLine = 1;
 
     @Override
     protected void run() throws Exception {
         String[] args = getScriptArgs();
         if (args.length != 1) {
-            throw new IllegalArgumentException("expected one argument: the output directory");
+            throw new IllegalArgumentException("expected one argument: the dump directory");
         }
         outDir = new File(args[0]);
         outDir.mkdirs();
+        writeFunctions();
+        writeGlobals();
+        writeStrings();
+    }
 
+    private void writeFunctions() throws Exception {
         DecompInterface decompiler = new DecompInterface();
-        decompiler.setOptions(new DecompileOptions());
+        DecompileOptions options = new DecompileOptions();
+        options.setPLATECommentIncluded(false);
+        options.setWARNCommentIncluded(false);
+        decompiler.setOptions(options);
         if (!decompiler.openProgram(currentProgram)) {
             throw new IllegalStateException("decompiler failed: " + decompiler.getLastMessage());
         }
 
-        List<String> rows = new ArrayList<>();
         int done = 0;
         int failed = 0;
-        try {
+        try (PrintWriter out = new PrintWriter(new File(outDir, "functions.txt"), "UTF-8")) {
             FunctionIterator functions = currentProgram.getFunctionManager().getFunctions(true);
             while (functions.hasNext()) {
                 monitor.checkCancelled();
@@ -56,11 +60,8 @@ public class DecompileToC extends GhidraScript {
                 if (function.isExternal() || function.isThunk()) {
                     continue;
                 }
-                String name = function.getName(true);
-                String address = function.getEntryPoint().toString();
                 DecompileResults result =
                     decompiler.decompileFunction(function, SECONDS_PER_FUNCTION, monitor);
-
                 String code;
                 if (result.decompileCompleted() && result.getDecompiledFunction() != null) {
                     code = result.getDecompiledFunction().getC();
@@ -71,71 +72,39 @@ public class DecompileToC extends GhidraScript {
                         String.valueOf(result.getErrorMessage()).replace("*/", "* /") + " */\n";
                     failed++;
                 }
-                rows.add(append(name, address, code.replace("\r", "")));
+                out.print("" + MARK + function.getEntryPoint().getOffset() + MARK +
+                    function.getName(true).replace('\n', ' ') + "\n" + code.replace("\r", ""));
             }
         }
         finally {
             decompiler.dispose();
         }
-
-        flushChunk();
-        writeIndex(rows);
-        writeStrings();
-        write("stats.json",
-            "{\"functions\": " + done + ", \"failed\": " + failed + "}\n");
-        println("Decompiled " + done + " functions, " + failed + " failed");
-    }
-
-    /** Adds one function to the current code file and returns its index row. */
-    private String append(String name, String address, String code) throws Exception {
-        String block = "// ===== " + name.replace('\n', ' ') + " @ " + address + " =====\n" +
-            code + "\n";
-        if (chunk.length() > 0 && chunk.length() + block.length() > CHUNK_CHARS) {
-            flushChunk();
+        try (PrintWriter out = new PrintWriter(new File(outDir, "stats.json"), "UTF-8")) {
+            out.print("{\"functions\": " + done + ", \"failed\": " + failed + "}\n");
         }
-        String file = String.format("code_%03d.c", chunkNumber);
-        int line = chunkLine;
-        chunk.append(block);
-        chunkLine += (int) block.chars().filter(c -> c == '\n').count();
-
-        String cell = name.replace("`", "'").replace("|", "\\|").replace('\n', ' ');
-        return "| `" + cell + "` | `" + address + "` | [" + file + ":" + line + "](" + file +
-            "#L" + line + ") |\n";
     }
 
-    private void flushChunk() throws Exception {
-        if (chunk.length() == 0) {
-            return;
-        }
-        write(String.format("code_%03d.c", chunkNumber), chunk.toString());
-        chunk.setLength(0);
-        chunkNumber++;
-        chunkLine = 1;
-    }
-
-    private void writeIndex(List<String> rows) throws Exception {
-        int pages = Math.max(1, (rows.size() + INDEX_ROWS - 1) / INDEX_ROWS);
-        for (int page = 1; page <= pages; page++) {
-            StringBuilder text = new StringBuilder();
-            text.append("# الدوال (" + rows.size() + ")\n\n");
-            if (pages > 1) {
-                for (int i = 1; i <= pages; i++) {
-                    text.append("[صفحة " + i + "](" + indexName(i) + ") ");
+    private void writeGlobals() throws Exception {
+        try (PrintWriter out = new PrintWriter(new File(outDir, "globals.tsv"), "UTF-8")) {
+            SymbolIterator symbols = currentProgram.getSymbolTable().getAllSymbols(true);
+            while (symbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol symbol = symbols.next();
+                if (!symbol.isPrimary() || symbol.getSource() == SourceType.DEFAULT ||
+                    !symbol.getAddress().isMemoryAddress()) {
+                    continue;
                 }
-                text.append("\n\n");
+                MemoryBlock block = currentProgram.getMemory().getBlock(symbol.getAddress());
+                if (block == null || !(block.getName().equals("__data") ||
+                    block.getName().equals("__bss") || block.getName().equals("__common"))) {
+                    continue;
+                }
+                Data data = getDataAt(symbol.getAddress());
+                String type = data == null ? "undefined" : data.getDataType().getDisplayName();
+                out.print(symbol.getAddress().getOffset() + "\t" + type + "\t" +
+                    symbol.getName(true) + "\n");
             }
-            text.append("[النصوص الموجودة داخل الملف](strings.txt)\n\n");
-            text.append("| الدالة | العنوان | كود C |\n|---|---|---|\n");
-            int end = Math.min(rows.size(), page * INDEX_ROWS);
-            for (int i = (page - 1) * INDEX_ROWS; i < end; i++) {
-                text.append(rows.get(i));
-            }
-            write(indexName(page), text.toString());
         }
-    }
-
-    private static String indexName(int page) {
-        return page == 1 ? "README.md" : "INDEX_" + page + ".md";
     }
 
     private void writeStrings() throws Exception {
@@ -151,9 +120,5 @@ public class DecompileToC extends GhidraScript {
                 }
             }
         }
-    }
-
-    private void write(String fileName, String text) throws Exception {
-        Files.write(new File(outDir, fileName).toPath(), text.getBytes(StandardCharsets.UTF_8));
     }
 }
