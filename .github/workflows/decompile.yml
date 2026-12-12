@@ -24,6 +24,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Start from the newest commit, not the one that queued the run, so that
+          # saving the results cannot clash with an earlier run's results.
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-java@v6
         with:
